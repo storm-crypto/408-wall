@@ -2,7 +2,7 @@
 
 **从考点，到真题。** 将 2009—2026 年的 408 真题放在同一面可交互的试卷墙上：每行一年，顶部固定原卷题号，点选考点即可定位历年的对应题目。
 
-**[打开在线真题墙 →](https://storm-crypto.github.io/408-wall/)** · [备用网站](https://wall-408-kaoyan.copperzebra5.chatgpt.site) · [下载 HTML 离线使用](https://github.com/storm-crypto/408-wall/raw/refs/heads/main/index.html)
+**[打开在线真题墙 →](https://storm-crypto.github.io/408-wall/)** · [备用网站](https://wall-408-kaoyan.copperzebra5.chatgpt.site) · [年度分析](https://storm-crypto.github.io/408-wall/#view=analysis) · [下载 HTML 离线使用](https://github.com/storm-crypto/408-wall/raw/refs/heads/main/index.html)
 
 覆盖数据结构、计算机组成原理、操作系统、计算机网络四科，当前收录 **18 年 · 845 道独立真题 · 113 个考点**。
 
@@ -23,6 +23,9 @@
 | 功能 | 可以做什么 |
 | --- | --- |
 | 历年试卷墙 | 四科同屏或按科目筛选；每年一行，按题号高亮匹配题目，悬停预览原题 |
+| 年度分析 | 每年分四科列出考点与综合题任务，可直接打开原题 |
+| 章节趋势 | 按科目与题型看 18 年热力图，比较近五届和前五届的覆盖 |
+| 出题规律与 27 备考 | 查看卷面分布、跨科例题与复习优先级，核对排序口径和历史回测 |
 | 考点目录 | 按科目、章节、考点浏览；显示对应题量，点选后高亮匹配题目 |
 | 搜索与组合筛选 | 搜索考点、题干或 `2026-41` 这样的年份题号；筛选选择题、综合应用题及最近 5 年／10 年 |
 | 题目清单 | 按年份从近到远展示摘要；点选年份进一步筛选，支持加载更多题目 |
@@ -56,6 +59,18 @@
 [打开示例原题 →](https://storm-crypto.github.io/408-wall/#q=2025-42)
 
 ![2025 年第 42 题的原题阅读面板](output/playwright/04-question-reader.jpg)
+
+## 年度分析与 2027 备考
+
+[逐年考点](https://storm-crypto.github.io/408-wall/#view=analysis) 按原题号和主科目整理四科内容。每道题只在一个科目下出现，跨科的讲义标签随题目显示。
+
+[历年趋势](https://storm-crypto.github.io/408-wall/#view=analysis&panel=trend) 按关联章节逐题去重。同一道题可以出现在多个关联章节。点击热力格可查看当年对应原题。
+
+[27 备考重点](https://storm-crypto.github.io/408-wall/#view=analysis&panel=prep) 基于 2009–2026 真题，按近五届和前五届覆盖区分综合训练和选择题补强。2019–2026 逐届回测使用各目标年前十届排序，每科前三章覆盖了 38／56 道实际综合题的标签。页面同时给出对应原题和练习方法。
+
+![2026 年四科拆卷，筛选综合题](output/playwright/05-year-analysis.jpg)
+
+![章节题量与年份覆盖热力图](output/playwright/06-chapter-trend.jpg)
 
 ## 怎么用来复习？
 

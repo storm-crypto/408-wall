@@ -21,6 +21,10 @@ function fill(html, begin, end, content) {
 }
 
 const original = fs.readFileSync(index, 'utf8');
+const privateSlot = '<script id="questionWallPrivateWrongData" type="application/json">';
+if (original.split(privateSlot).length !== 2 || !original.includes(privateSlot + 'null</script>')) {
+  throw new Error('发布模板需要保留空错题索引。请使用干净的公开版 HTML 构建。');
+}
 let built = fill(original, '/* BEGIN PERSONAL WRONG CSS */', '/* END PERSONAL WRONG CSS */', css);
 built = fill(built, '      <!-- BEGIN PERSONAL WRONG PANEL -->', '      <!-- END PERSONAL WRONG PANEL -->', panel);
 built = fill(built, '/* BEGIN PERSONAL WRONG JS */', '/* END PERSONAL WRONG JS */',

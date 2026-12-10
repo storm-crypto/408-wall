@@ -1,0 +1,20 @@
+
+<section class="wr-panel" id="wrongBookPanel" aria-labelledby="wrongBookTitle" hidden>
+  <header class="wr-top">
+    <div class="wr-intro">
+      <h2 id="wrongBookTitle">我的错题</h2>
+      <p id="wrongBookSummary">选取本地的 408 错题本，按原卷题号标记。</p>
+    </div>
+    <div class="wr-controls">
+      <label class="wr-checkbox"><input type="checkbox" id="wrongOnly" disabled>只看错题</label>
+      <button type="button" class="wr-import" id="wrongImport">选择错题本</button>
+      <input id="wrongDirectory" type="file" webkitdirectory multiple hidden>
+    </div>
+  </header>
+  <div id="wrongBookSubjects" class="wr-subjects" aria-label="错题科目分布" hidden></div>
+  <details id="wrongBreakdown" class="wr-details" hidden>
+    <summary>按章节、年份看错题</summary>
+    <div id="wrongBookBreakdown"></div>
+  </details>
+  <p class="wr-status" id="wrongBookStatus" role="status" hidden></p>
+</section>

@@ -11,6 +11,17 @@
       <input id="wrongDirectory" type="file" webkitdirectory multiple hidden>
     </div>
   </header>
+  <div class="wr-review" id="wrongReview" hidden>
+    <div class="wr-review-filters" aria-label="按错题状态筛选">
+      <button type="button" class="wr-review-filter" data-wr-review="due" aria-pressed="false">已到期 <b></b></button>
+      <button type="button" class="wr-review-filter" data-wr-review="不会" aria-pressed="false">不会 <b></b></button>
+      <button type="button" class="wr-review-filter" data-wr-review="半会" aria-pressed="false">半会 <b></b></button>
+      <button type="button" class="wr-review-filter" data-wr-review="会" aria-pressed="false">会 <b></b></button>
+      <span class="wr-help" id="wrongDueSummary"></span>
+    </div>
+    <button type="button" class="wr-start" id="wrongStart" disabled>开始复习</button>
+  </div>
+  <p class="wr-help" id="wrongLegacyHint" hidden>重新扫描错题本，即可读取作答历史和复习日期。</p>
   <div id="wrongBookSubjects" class="wr-subjects" aria-label="错题科目分布" hidden></div>
   <details id="wrongBreakdown" class="wr-details" hidden>
     <summary>按章节、年份看错题</summary>

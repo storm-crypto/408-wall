@@ -1434,6 +1434,89 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,[t
 @media print {
   .wr-panel { display: none !important; }
 }
+
+.wr-review {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .375rem .75rem;
+  margin-top: .625rem;
+}
+.wr-review-filters { display: flex; align-items: center; flex-wrap: wrap; gap: .375rem; }
+.wr-review-filter,
+.wr-start {
+  min-height: 2rem;
+  padding: .25rem .5625rem;
+  border-radius: .4375rem;
+  font-size: .8125rem;
+}
+.wr-review-filter {
+  border: 1px solid var(--line);
+  color: var(--text);
+  background: var(--bg);
+}
+.wr-review-filter[aria-pressed="true"] {
+  color: var(--wr-ink);
+  border-color: var(--wr-line);
+  background: var(--wr-tint);
+}
+.wr-review-filter:disabled,
+.wr-start:disabled { opacity: .58; cursor: default; }
+.wr-review-filter b { margin-inline-start: .125rem; font-variant-numeric: tabular-nums; }
+.wr-review-filters .wr-help { margin: 0 .125rem; }
+.wr-start {
+  color: #fff;
+  background: var(--wr-red);
+  font-weight: 650;
+}
+.wr-start:hover:not(:disabled) { background: var(--wr-ink); }
+
+[data-wr-state="miss"] { --wr-state: #b92f46; }
+[data-wr-state="partial"] { --wr-state: #94610e; }
+[data-wr-state="pass"] { --wr-state: #22765a; }
+.paper-question[data-wr-state] { position: relative; }
+.paper-question[data-wr-state]::after {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: .3125rem;
+  height: .3125rem;
+  border-radius: 50%;
+  background: var(--wr-state);
+  box-shadow: 0 0 0 1px #fff;
+  content: "";
+}
+.papers.filtered .paper-question:not(.hit)::after { display: none; }
+
+.reader-wrong-record { margin: .75rem 0; }
+.wr-record {
+  padding: .625rem .75rem;
+  border: 1px solid var(--line);
+  border-radius: .625rem;
+  background: var(--paper);
+}
+.wr-record summary { cursor: pointer; color: var(--ink); font-weight: 650; }
+.wr-record summary span { margin-left: .3125rem; color: var(--muted); font-size: .8125rem; font-weight: 500; }
+.wr-record dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .375rem .875rem;
+  margin: .625rem 0 .25rem;
+}
+.wr-record dt { color: var(--muted); font-size: .75rem; }
+.wr-record dd { margin: 0; color: var(--ink); font-weight: 650; }
+.wr-history { list-style: none; padding: 0; margin: .5rem 0; }
+.wr-history li { padding: .4375rem 0; border-top: 1px solid var(--line); }
+.wr-history time { font-variant-numeric: tabular-nums; font-size: .8125rem; color: var(--muted); }
+.wr-history p { margin: .1875rem 0 0; overflow-wrap: anywhere; }
+.wr-state {
+  margin-inline-start: .4375rem;
+  color: var(--wr-state);
+  font-size: .8125rem;
+  font-weight: 650;
+}
+.wr-card-link { color: var(--wr-ink); text-decoration: underline; text-underline-offset: .15em; }
 /* END PERSONAL WRONG CSS */
 </style>
 </head>
@@ -1490,6 +1573,17 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,[t
             <input id="wrongDirectory" type="file" webkitdirectory multiple hidden>
           </div>
         </header>
+        <div class="wr-review" id="wrongReview" hidden>
+          <div class="wr-review-filters" aria-label="按错题状态筛选">
+            <button type="button" class="wr-review-filter" data-wr-review="due" aria-pressed="false">已到期 <b></b></button>
+            <button type="button" class="wr-review-filter" data-wr-review="不会" aria-pressed="false">不会 <b></b></button>
+            <button type="button" class="wr-review-filter" data-wr-review="半会" aria-pressed="false">半会 <b></b></button>
+            <button type="button" class="wr-review-filter" data-wr-review="会" aria-pressed="false">会 <b></b></button>
+            <span class="wr-help" id="wrongDueSummary"></span>
+          </div>
+          <button type="button" class="wr-start" id="wrongStart" disabled>开始复习</button>
+        </div>
+        <p class="wr-help" id="wrongLegacyHint" hidden>重新扫描错题本，即可读取作答历史和复习日期。</p>
         <div id="wrongBookSubjects" class="wr-subjects" aria-label="错题科目分布" hidden></div>
         <details id="wrongBreakdown" class="wr-details" hidden>
           <summary>按章节、年份看错题</summary>
@@ -1517,7 +1611,7 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,[t
   <aside id="questionTooltip" class="question-tooltip" aria-label="原题预览" hidden></aside>
   <dialog class="reader" id="questionDialog" aria-labelledby="readerTitle">
     <div class="reader-top"><div class="reader-kicker"><svg class="icon"><use href="#i-book"/></svg><span>真题阅读</span></div><div class="reader-tools"><button id="copyLink" class="icon-button" aria-label="复制题目定位链接" title="复制题目定位链接"><svg class="icon"><use href="#i-link"/></svg></button><button id="closeReader" class="icon-button" aria-label="关闭题目"><svg class="icon"><use href="#i-close"/></svg></button></div></div>
-    <div class="reader-scroll" id="readerScroll"><div class="reader-heading"><div class="reader-badges" id="readerBadges"></div><h2 id="readerTitle"></h2><div id="readerTopics" class="reader-topics"></div></div><div id="readerContent" class="reader-content"></div><div id="readerSources" class="reader-sources"></div></div>
+    <div class="reader-scroll" id="readerScroll"><div class="reader-heading"><div class="reader-badges" id="readerBadges"></div><h2 id="readerTitle"></h2><div id="readerTopics" class="reader-topics"></div></div><div id="readerContent" class="reader-content"></div><section id="readerWrongRecord" class="reader-wrong-record" aria-label="错题本作答记录" hidden></section><div id="readerSources" class="reader-sources"></div></div>
     <div class="reader-bottom"><button id="previousQuestion" class="nav-question"><svg class="icon reverse"><use href="#i-arrow"/></svg>上一题</button><span id="readerPosition"></span><button id="nextQuestion" class="nav-question">下一题<svg class="icon"><use href="#i-arrow"/></svg></button></div>
   </dialog>
   <dialog class="info-dialog" id="infoDialog" aria-labelledby="infoTitle"><div class="info-toolbar"><button id="closeInfo" class="icon-button dialog-close" aria-label="关闭收录说明"><svg class="icon"><use href="#i-close"/></svg></button></div><div class="info-scroll"><div class="eyebrow">ABOUT THE COLLECTION</div><h2 id="infoTitle">这面墙，收录了什么</h2><div id="infoContent"></div></div></dialog>
@@ -2125,7 +2219,7 @@ const mountPersonalWrongs = (() => {
 'use strict';
 
 const WRONG_SCHEMA = 1;
-const WRONG_MAX_HEADER = 32 * 1024;
+const WRONG_STATES = Object.freeze({'不会': 'miss', '半会': 'partial', '会': 'pass'});
 const WRONG_REASONS = Object.freeze({
   identity: '缺少明确的年份或原卷题号',
   conflict: '来源中的题号与卡片题号不一致',
@@ -2150,8 +2244,75 @@ function wrongFields(text) {
   for (const match of header[1].matchAll(/^([a-z][a-z0-9_]*):[ \t]*([^\r\n]*)$/gm)) {
     fields[match[1]] = wrongScalar(match[2]);
   }
-  return /^qid-[0-9a-f]+$/i.test(fields.question_id || '') &&
-    /^408:(ds|co|os|cn)(?::|$)/.test(fields.chapter_id || '') ? fields : null;
+  if (!/^qid-[0-9a-f]+$/i.test(fields.question_id || '') ||
+      !/^408:(ds|co|os|cn)(?::|$)/.test(fields.chapter_id || '')) return null;
+  return {fields, body: text.slice(header[0].length)};
+}
+
+function wrongDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return '';
+  const day = new Date(value + 'T00:00:00Z');
+  return !Number.isNaN(day.valueOf()) && day.toISOString().slice(0, 10) === value ? value : '';
+}
+
+function wrongState(value) {
+  return typeof value === 'string' && Object.hasOwn(WRONG_STATES, value) ? value : '';
+}
+
+function wrongHistory(body) {
+  const heading = /^### 历史记录[ \t]*\r?$/m.exec(body);
+  if (!heading) return [];
+  const historyBlock = body.slice(heading.index + heading[0].length).split(/^#{1,3} /m, 1)[0];
+  const entries = [];
+  for (const line of historyBlock.split(/\r?\n/)) {
+    const row = /^-\s*(\d{4}-\d{2}-\d{2})\s*-\s*(不会|半会|会)\s*-\s*(.*)$/u.exec(line.trim());
+    if (row && wrongDate(row[1])) entries.push({day: row[1], status: row[2], comment: row[3]});
+  }
+  return entries;
+}
+
+function wrongCardRef(card) {
+  if (!card || typeof card.vault !== 'string' || typeof card.file !== 'string') return null;
+  if (!card.vault || /[\/\\\u0000-\u001f]/u.test(card.vault)) return null;
+  if (/[\\\u0000-\u001f]/u.test(card.file) ||
+      card.file.split('/').some(part => !part || part === '.' || part === '..')) return null;
+  return {vault: card.vault, file: card.file};
+}
+
+function wrongProfile(value) {
+  if (!value || typeof value !== 'object' || !Array.isArray(value.history)) return null;
+  const history = value.history.flatMap(entry => {
+    const day = wrongDate(entry?.day);
+    const status = wrongState(entry?.status);
+    return day && status ? [{day, status, comment: typeof entry.comment === 'string' ? entry.comment : ''}] : [];
+  });
+  const wrongCount = Number.isSafeInteger(value.wrongCount) && value.wrongCount >= 0 ? value.wrongCount : null;
+  return {
+    status: wrongState(value.status),
+    wrongCount,
+    lastReview: wrongDate(value.lastReview),
+    nextReview: wrongDate(value.nextReview),
+    history,
+    card: wrongCardRef(value.card),
+  };
+}
+
+function profileFromCard({fields, body}, card) {
+  return wrongProfile({
+    status: fields.status,
+    wrongCount: /^\d+$/u.test(fields.wrong_count || '') ? Number(fields.wrong_count) : null,
+    lastReview: fields.last_review_at,
+    nextReview: fields.next_review,
+    history: wrongHistory(body),
+    card,
+  });
+}
+
+function preferWrongProfile(candidate, current) {
+  if (!current) return true;
+  const latest = profile => profile.lastReview || profile.history.at(-1)?.day || '';
+  return latest(candidate) > latest(current) ||
+    (latest(candidate) === latest(current) && candidate.history.length > current.history.length);
 }
 
 function wrongOfficialSource(source) {
@@ -2173,8 +2334,7 @@ function createWrongBookMatcher(data) {
   const topics = new Map(data.topics.map(topic => [topic.id, topic]));
   const validIds = new Set(questions.keys());
 
-  function match({name, text}) {
-    const fields = wrongFields(text);
+  function match({name, text}, fields = wrongFields(text)?.fields) {
     if (!fields) return {kind: 'ignored'};
     const source = wrongOfficialSource(fields.source);
     if (!source) return {kind: 'exercise'};
@@ -2206,15 +2366,18 @@ function createWrongBookMatcher(data) {
   }
 
   function scan(notes, scannedAt = new Date().toISOString()) {
-    const matched = new Set();
+    const matched = new Map();
     const pending = [];
     const summary = {cards: 0, matchedCards: 0, exercises: 0, zero: 0, crossSubject: 0};
     for (const note of notes) {
-      const result = match(note);
+      const parsed = wrongFields(note.text);
+      if (!parsed) continue;
+      const result = match(note, parsed.fields);
       if (result.kind === 'ignored') continue;
       summary.cards++;
       if (result.kind === 'matched') {
-        matched.add(result.id);
+        const profile = profileFromCard(parsed, note.card);
+        if (preferWrongProfile(profile, matched.get(result.id))) matched.set(result.id, profile);
         summary.matchedCards++;
         if (result.crossSubject) summary.crossSubject++;
       } else if (result.kind === 'pending') {
@@ -2225,9 +2388,10 @@ function createWrongBookMatcher(data) {
         summary.zero++;
       }
     }
-    const ids = [...matched].sort((a, b) =>
+    const ids = [...matched.keys()].sort((a, b) =>
       questions.get(b).year - questions.get(a).year || questions.get(a).number - questions.get(b).number);
-    return {version: WRONG_SCHEMA, scannedAt, ids, summary, pending};
+    const profiles = Object.fromEntries(ids.map(id => [id, matched.get(id)]));
+    return {version: WRONG_SCHEMA, scannedAt, ids, summary, pending, profiles};
   }
 
   function validateSnapshot(value) {
@@ -2242,17 +2406,24 @@ function createWrongBookMatcher(data) {
         summary.cards !== summary.matchedCards + summary.exercises + summary.zero + value.pending.length) return null;
     if (value.pending.some(entry => !entry || !Object.hasOwn(WRONG_REASONS, entry.reason))) return null;
     const pending = value.pending.map(entry => ({reason: entry.reason, ...(entry.name ? {name: wrongName(entry.name)} : {})}));
-    return {version: WRONG_SCHEMA, scannedAt: new Date(value.scannedAt).toISOString(), ids, summary, pending};
+    const profiles = value.profiles && typeof value.profiles === 'object' ? {} : null;
+    if (profiles) {
+      for (const id of ids) {
+        const profile = wrongProfile(value.profiles[id]);
+        if (profile) profiles[id] = profile;
+      }
+    }
+    return {version: WRONG_SCHEMA, scannedAt: new Date(value.scannedAt).toISOString(), ids, summary, pending, profiles};
   }
 
   return {match, scan, validateSnapshot};
 }
 
 if (typeof module === 'object' && module.exports) {
-  module.exports = {WRONG_MAX_HEADER, WRONG_REASONS, createWrongBookMatcher};
+  module.exports = {WRONG_REASONS, createWrongBookMatcher};
 }
 
-function mountPersonalWrongs({data, escape: esc, tone, onChange, onScope, inAnalysis}) {
+function mountPersonalWrongs({data, escape: esc, tone, onChange, onScope, onReview, inAnalysis}) {
   const $ = id => document.getElementById(id);
   const matcher = createWrongBookMatcher(data);
   const storageKey = '408-wall-personal-wrongs-v1';
@@ -2262,6 +2433,8 @@ function mountPersonalWrongs({data, escape: esc, tone, onChange, onScope, inAnal
   let markerIds = new Set();
   let active = false;
   let onlyWrong = false;
+  let reviewFilter = '';
+  let reviewQueue = [];
   let busy = false;
   let renderedSnapshot = null;
   let distribution;
@@ -2273,7 +2446,7 @@ function mountPersonalWrongs({data, escape: esc, tone, onChange, onScope, inAnal
   let stored;
   try { stored = decode(localStorage.getItem(storageKey)); } catch {}
   const embedded = decode($('questionWallPrivateWrongData').textContent);
-  snapshot = stored && (!embedded || Date.parse(stored.scannedAt) > Date.parse(embedded.scannedAt))
+  snapshot = stored && (!embedded || ((stored.profiles || !embedded.profiles) && stored.scannedAt > embedded.scannedAt))
     ? stored : embedded;
   if (snapshot) {
     active = true;
@@ -2290,6 +2463,116 @@ function mountPersonalWrongs({data, escape: esc, tone, onChange, onScope, inAnal
     return active && markerIds.has(id);
   }
 
+  function todayKey() {
+    const now = new Date();
+    const twoDigits = value => String(value).padStart(2, '0');
+    return now.getFullYear() + '-' + twoDigits(now.getMonth() + 1) + '-' + twoDigits(now.getDate());
+  }
+
+  const priority = {'不会': 0, '半会': 1, '会': 2};
+  const profile = id => isWrong(id) ? snapshot.profiles?.[id] : undefined;
+  const isDue = (entry, today) => !!entry?.nextReview && entry.nextReview <= today;
+
+  function reviewCode(id) {
+    return WRONG_STATES[profile(id)?.status] || '';
+  }
+
+  function dueLabel(next, today) {
+    if (!next) return '';
+    if (next === today) return '今天到期';
+    return next < today ? '已超期' : '下次复习 ' + next;
+  }
+
+  function description(id) {
+    if (!isWrong(id)) return '';
+    const entry = profile(id);
+    return ['曾做错', entry?.status, dueLabel(entry?.nextReview, todayKey())].filter(Boolean).join(' · ');
+  }
+
+  function reviewMatches(id) {
+    if (!reviewFilter) return true;
+    const entry = profile(id);
+    return reviewFilter === 'due' ? isDue(entry, todayKey()) : entry?.status === reviewFilter;
+  }
+
+  function renderReview(eligible, matched) {
+    const reviewDay = todayKey();
+    const current = matched.filter(q => markerIds.has(q.id)).map(q => q.id);
+    const available = eligible.filter(q => markerIds.has(q.id)).map(q => q.id);
+    const today = available.filter(id => profile(id)?.nextReview === reviewDay).length;
+    const due = available.filter(id => isDue(profile(id), reviewDay)).length;
+    const counts = new Map([['due', due]]);
+    for (const id of available) {
+      const status = profile(id)?.status;
+      if (status) counts.set(status, (counts.get(status) || 0) + 1);
+    }
+
+    const hasProfiles = !!snapshot.profiles;
+    for (const button of $('wrongReview').querySelectorAll('[data-wr-review]')) {
+      const status = button.dataset.wrReview;
+      const selected = status === reviewFilter;
+      const count = counts.get(status) || 0;
+      button.querySelector('b').textContent = count;
+      button.setAttribute('aria-pressed', String(selected));
+      button.hidden = !hasProfiles;
+      button.disabled = !count && !selected;
+    }
+    $('wrongDueSummary').textContent = due ? '今天 ' + today + ' · 超期 ' + (due - today) : '';
+    const dueToday = current.filter(id => profile(id)?.nextReview === reviewDay);
+    const startToday = !reviewFilter && dueToday.length > 0;
+    const items = startToday ? dueToday : current;
+    reviewQueue = items.sort((a, b) => compareReview(a, b, reviewDay));
+    $('wrongStart').disabled = reviewQueue.length === 0;
+    $('wrongStart').textContent = reviewQueue.length
+      ? (startToday ? '复习今日到期' : '开始复习') + ' · ' + reviewQueue.length + ' 题'
+      : '开始复习';
+  }
+
+  function compareReview(a, b, today) {
+    const left = profile(a);
+    const right = profile(b);
+    const phase = entry => {
+      if (entry?.nextReview === today) return 0;
+      return isDue(entry, today) ? 1 : 2;
+    };
+    return phase(left) - phase(right)
+      || (priority[left?.status] ?? 3) - (priority[right?.status] ?? 3)
+      || (left?.nextReview || '9999').localeCompare(right?.nextReview || '9999');
+  }
+
+  function renderReader(id) {
+    const container = $('readerWrongRecord');
+    const entry = profile(id);
+    container.hidden = !entry;
+    if (!entry) {
+      container.replaceChildren();
+      return;
+    }
+    const {status, nextReview, lastReview, wrongCount, history, card} = entry;
+    const today = todayKey();
+    const schedule = nextReview && (nextReview <= today ? nextReview + ' · ' + dueLabel(nextReview, today) : nextReview);
+    const info = [
+      status && ['卡片状态', status],
+      wrongCount !== null && ['记录做错', wrongCount + ' 次'],
+      lastReview && ['最近记录', lastReview],
+      nextReview && ['下次复习', schedule],
+    ].filter(Boolean);
+    let green = 0;
+    for (let i = history.length - 1; i >= 0 && history[i].status === '会'; i--) green++;
+    const content = history.slice().reverse().map(item =>
+      '<li><time datetime="' + esc(item.day) + '">' + esc(item.day) + '</time>' +
+      '<span class="wr-state" data-wr-state="' + WRONG_STATES[item.status] + '">' + esc(item.status) + '</span>' +
+      (item.comment ? '<p>' + esc(item.comment) + '</p>' : '') + '</li>').join('');
+    const uri = card ? 'obsidian://open?vault=' + encodeURIComponent(card.vault) + '&file=' + encodeURIComponent(card.file) : '';
+    container.innerHTML = '<details class="wr-record"><summary>我的作答记录 ' +
+      (history.length ? '<span>' + history.length + ' 条</span>' : '') + '</summary>' +
+      '<dl>' + info.map(([label, value]) => '<div><dt>' + esc(label) + '</dt><dd>' + esc(value) + '</dd></div>').join('') + '</dl>' +
+      (history.length
+        ? '<p class="wr-help">连绿 ' + Math.min(green, 3) + ' / 3 · ' + (green >= 3 ? '本题已过关' : '待巩固') + '</p><ol class="wr-history">' + content + '</ol>'
+        : '<p class="wr-help">这张卡暂无作答历史。</p>') +
+      (uri ? '<a class="wr-card-link" href="' + esc(uri) + '">在 Obsidian 打开原卡 ↗</a>' : '') +
+      '</details>';
+  }
   function only() {
     return active && onlyWrong;
   }
@@ -2332,7 +2615,7 @@ function mountPersonalWrongs({data, escape: esc, tone, onChange, onScope, inAnal
     return {counts, yearList, chapterList};
   }
 
-  function render(matched) {
+  function render(matched, eligible) {
     const visible = active && !inAnalysis();
     $('wrongBookPanel').hidden = !visible;
     $('wrongModeToggle').setAttribute('aria-pressed', String(visible));
@@ -2341,9 +2624,12 @@ function mountPersonalWrongs({data, escape: esc, tone, onChange, onScope, inAnal
     $('wrongOnly').checked = only();
     $('wrongBookSubjects').hidden = !markerIds.size;
     $('wrongBreakdown').hidden = !snapshot;
+    $('wrongReview').hidden = !markerIds.size;
+    $('wrongLegacyHint').hidden = !snapshot || !markerIds.size || !!snapshot.profiles;
     $('wrongImport').textContent = snapshot ? '重新扫描错题本' : '选择错题本';
     if (!snapshot) return;
 
+    renderReview(eligible, matched);
     if (renderedSnapshot !== snapshot) distribution = distribute();
     const {counts, yearList, chapterList} = distribution;
     const visibleWrong = matched.filter(q => markerIds.has(q.id)).length;
@@ -2396,7 +2682,7 @@ function mountPersonalWrongs({data, escape: esc, tone, onChange, onScope, inAnal
     const notes = [];
     for (let offset = 0; offset < selected.length; offset += 20) {
       const batch = await Promise.all(selected.slice(offset, offset + 20).map(async file =>
-        ({name: file.name, text: await file.slice(0, WRONG_MAX_HEADER).text()})));
+        ({name: file.name, text: await file.text()})));
       notes.push(...batch);
     }
     return matcher.scan(notes);
@@ -2404,12 +2690,13 @@ function mountPersonalWrongs({data, escape: esc, tone, onChange, onScope, inAnal
 
   $('wrongModeToggle').addEventListener('click', () => {
     active = inAnalysis() || !active;
-    if (!active) onlyWrong = false;
+    if (!active) resetFilters();
     onChange(active);
   });
 
   $('wrongOnly').addEventListener('change', event => {
     onlyWrong = !!markerIds.size && event.target.checked;
+    if (!onlyWrong) reviewFilter = '';
     onChange(false);
   });
 
@@ -2424,7 +2711,7 @@ function mountPersonalWrongs({data, escape: esc, tone, onChange, onScope, inAnal
     if (!files.length || busy) return;
     busy = true;
     $('wrongImport').disabled = true;
-    message('正在读取所选目录的 Markdown 元数据…');
+    message('正在读取错题本的作答记录…');
     try {
       const incoming = await readSelection(files);
       if (!incoming.summary.cards) {
@@ -2434,6 +2721,7 @@ function mountPersonalWrongs({data, escape: esc, tone, onChange, onScope, inAnal
       snapshot = incoming;
       markerIds = new Set(snapshot.ids);
       onlyWrong = onlyWrong && !!markerIds.size;
+      if (!onlyWrong) reviewFilter = '';
       active = true;
       let saved = true;
       try {
@@ -2452,6 +2740,13 @@ function mountPersonalWrongs({data, escape: esc, tone, onChange, onScope, inAnal
   });
 
   $('wrongBookPanel').addEventListener('click', event => {
+    const review = event.target.closest('[data-wr-review]');
+    if (review) {
+      reviewFilter = reviewFilter === review.dataset.wrReview ? '' : review.dataset.wrReview;
+      onlyWrong = true;
+      onChange(false);
+      return;
+    }
     const button = event.target.closest('button[data-wr-subject], button[data-wr-chapter], button[data-wr-year]');
     if (!button) return;
     if (button.dataset.wrSubject) focusScope({subject: button.dataset.wrSubject});
@@ -2459,12 +2754,25 @@ function mountPersonalWrongs({data, escape: esc, tone, onChange, onScope, inAnal
     else focusScope({year: Number(button.dataset.wrYear)});
   });
 
+  $('wrongStart').addEventListener('click', () => {
+    if (reviewQueue.length) onReview(reviewQueue.slice());
+  });
+
+  function resetFilters() {
+    onlyWrong = false;
+    reviewFilter = '';
+  }
+
   return {
     hasMarks: () => active && markerIds.size > 0,
     only,
     isWrong,
     render,
-    resetFilters: () => { onlyWrong = false; },
+    description,
+    reviewCode,
+    reviewMatches,
+    renderReader,
+    resetFilters,
   };
 }
 return mountPersonalWrongs;
@@ -2494,6 +2802,7 @@ return mountPersonalWrongs;
   let listLimit = 30;
   let currentQuestion = '';
   let readerSequence = [];
+  let reviewing = false;
   let returnQuestion = '';
   let tooltipTarget = null;
   let tooltipTimer;
@@ -2501,7 +2810,10 @@ return mountPersonalWrongs;
   let lastRestoredHash = null;
   let examAnalysis;
   let personalWrongs;
-  const personalWrongBadge = '<span class="wr-reader-badge">曾做错</span>';
+  function personalWrongBadge(id) {
+    const description = personalWrongs.description(id);
+    return description ? '<span class="wr-reader-badge">' + esc(description) + '</span>' : '';
+  }
   const chapters = [];
   const topicQuestions = new Map(D.topics.map(t => [t.id,[]]));
   for (const q of D.questions) {
@@ -2636,9 +2948,12 @@ return mountPersonalWrongs;
       button.classList.toggle('hit', hitIds.has(button.dataset.question));
       button.classList.toggle('current', currentQuestion === button.dataset.question);
       const wrong = personalWrongs.isWrong(button.dataset.question);
+      const code = personalWrongs.reviewCode(button.dataset.question);
+      if (code) button.dataset.wrState = code;
+      else delete button.dataset.wrState;
       if (button.classList.toggle('is-personal-wrong', wrong)) {
         button.dataset.baseLabel ??= button.getAttribute('aria-label');
-        button.setAttribute('aria-label', button.dataset.baseLabel + '，错题本有记录');
+        button.setAttribute('aria-label', button.dataset.baseLabel + '，' + personalWrongs.description(button.dataset.question));
       } else if (button.dataset.baseLabel) {
         button.setAttribute('aria-label', button.dataset.baseLabel);
       }
@@ -2714,14 +3029,14 @@ return mountPersonalWrongs;
     if (!showResults || !matched.length) return;
     $('resultCount').textContent=`${matched.length} 题`;
     $('resultsNote').textContent=state.year?`${state.year} 年 · 点击年份可取消筛选`:'按年份从近到远排列';
-    const withoutYear=D.questions.filter(q=>matches(q,true));
+    const withoutYear=D.questions.filter(q=>matches(q,true) && personalWrongs.reviewMatches(q.id));
     $('yearSummary').innerHTML=visibleYears().map(year=>{
       const count=withoutYear.filter(q=>q.year===year).length;
       return count?`<button class="year-chip ${state.year===year?'active':''}" data-year="${year}" aria-pressed="${state.year===year}" aria-label="筛选 ${year} 年的 ${count} 道题">${year}<b>${count}</b></button>`:'';
     }).join('');
     $('questionList').innerHTML=matched.slice(0,listLimit).map(q=>{
       const t=displayTopic(q);
-      return `<button class="result-card" data-question="${q.id}" style="${tone(t.subject)}" aria-label="打开 ${q.year} 年第 ${q.number} 题 · ${esc(t.name)}"><div><span class="result-year">${q.year}</span><span class="result-number">${String(q.number).padStart(2,'0')}<small>题</small></span></div><div class="result-card-copy"><p class="result-topic">${esc(subjectMap.get(t.subject).shortName)} / ${esc(t.name)}</p><p class="result-excerpt">${esc(q.excerpt)}</p></div>${icon('arrow')}<div class="result-card-footer">${q.type==='choice'?'选择题':'综合应用题'}${q.images.length?' · 含原题配图':''}${q.topics.length>1?` · ${q.topics.length} 个关联考点`:''}${personalWrongs.isWrong(q.id) ? personalWrongBadge : ''}</div></button>`;
+      return `<button class="result-card" data-question="${q.id}" style="${tone(t.subject)}" aria-label="打开 ${q.year} 年第 ${q.number} 题 · ${esc(t.name)}"><div><span class="result-year">${q.year}</span><span class="result-number">${String(q.number).padStart(2,'0')}<small>题</small></span></div><div class="result-card-copy"><p class="result-topic">${esc(subjectMap.get(t.subject).shortName)} / ${esc(t.name)}</p><p class="result-excerpt">${esc(q.excerpt)}</p></div>${icon('arrow')}<div class="result-card-footer">${q.type==='choice'?'选择题':'综合应用题'}${q.images.length?' · 含原题配图':''}${q.topics.length>1?` · ${q.topics.length} 个关联考点`:''}${personalWrongBadge(q.id)}</div></button>`;
     }).join('');
     $('loadMore').hidden=matched.length<=listLimit;
     $('loadMore').textContent=`显示更多 · 还有 ${Math.max(0,matched.length-listLimit)} 题`;
@@ -2805,13 +3120,14 @@ return mountPersonalWrongs;
     button.textContent = `${labels[direction]}还有 ${hits.length} 题`;
   }
   function update(write=true,focus=true) {
-    matched=D.questions.filter(q=>matches(q));
+    const eligible = D.questions.filter(q => matches(q));
+    matched = eligible.filter(q => personalWrongs.reviewMatches(q.id));
     hideTooltip();
     renderSelection();
     renderTree();
     if (state.view === 'wall') renderPapers();
     renderResults();
-    personalWrongs.render(matched);
+    personalWrongs.render(matched, eligible);
     if(focus) revealFirstMatch();else updateMatchHint();
     if(write) writeURL();
   }
@@ -2889,9 +3205,10 @@ return mountPersonalWrongs;
       ? sharedQuestionHTML(q, false) + q.html
       : `<p>${esc(D.excludedNotes?.[id] || '提供的讲义中尚未收录这道题。')}</p>`;
 
+    const wrongDescription = personalWrongs.description(id);
     tooltipTarget = button;
     tip.innerHTML = `<header class="tooltip-heading" style="${tone(q?.subject || 'ds')}">
-      <strong>${year} 年第 ${number} 题</strong><p class="tooltip-topic">${esc(description + (personalWrongs.isWrong(id) ? ' · 曾做错' : ''))}</p>
+      <strong>${year} 年第 ${number} 题</strong><p class="tooltip-topic">${esc([description, wrongDescription].filter(Boolean).join(' · '))}</p>
     </header><div class="tooltip-body">${body}</div>`;
     bindAssets(tip);
 
@@ -2922,14 +3239,15 @@ return mountPersonalWrongs;
     clearTimeout(tooltipTimer);
     tooltipTimer = setTimeout(hideTooltip, 190);
   }
-  function openReader(id, write=true) {
+  function openReader(id, write=true, reviewIds=null) {
     const q=questionMap.get(id);
     if(!q&&!missingSet.has(id)) {toast('题库中没有这个年份与题号');return;}
     hideTooltip();
     const wasOpen=$('questionDialog').open;
     if(!wasOpen) {
       returnQuestion='';
-      const visibleIds = state.view === 'analysis' ? examAnalysis.questionIds() : matched.map(v => v.id);
+      reviewing = !!reviewIds;
+      const visibleIds = reviewIds || (state.view === 'analysis' ? examAnalysis.questionIds() : matched.map(v => v.id));
       readerSequence = visibleIds.includes(id) ? visibleIds.slice() :
         D.questions.filter(v => v.year === Number(id.split('-')[0])).map(v => v.id);
       if (!q) readerSequence = [];
@@ -2939,12 +3257,14 @@ return mountPersonalWrongs;
       returnQuestion=currentQuestion;
     }
     currentQuestion=id;
+    $('readerTopics').hidden = reviewing;
+    personalWrongs.renderReader(id);
     const [year,number]=id.split('-').map(Number);
     $('readerTitle').innerHTML=`${year}<small>年</small>第 ${number} 题`;
     $('readerScroll').scrollTop=0;
     if(q) {
       const t=displayTopic(q);
-      $('readerBadges').innerHTML=`<span class="reader-badge" style="${tone(t.subject)}">${esc(subjectMap.get(t.subject).name)}</span><span class="reader-badge neutral">${q.type==='choice'?'选择题':'综合应用题'}</span>${q.images.length?'<span class="reader-badge neutral">含原题配图</span>':''}${personalWrongs.isWrong(id) ? personalWrongBadge : ''}`;
+      $('readerBadges').innerHTML=`<span class="reader-badge" style="${tone(t.subject)}">${esc(subjectMap.get(t.subject).name)}</span><span class="reader-badge neutral">${q.type==='choice'?'选择题':'综合应用题'}</span>${q.images.length?'<span class="reader-badge neutral">含原题配图</span>':''}${reviewing ? '' : personalWrongBadge(id)}`;
       $('readerTopics').innerHTML=q.topics.map(tid=>{const topic=topicMap.get(tid);return `<button class="reader-topic" data-topic="${tid}" style="${tone(topic.subject)}" title="查看该考点的全部真题">${esc(topic.name)} ${icon('external')}</button>`;}).join('');
       let body='';
       if(returnQuestion&&questionMap.has(returnQuestion)) body+=`<button class="related-question" data-question="${returnQuestion}">${icon('arrow','reverse')}返回刚才的第 ${questionMap.get(returnQuestion).number} 题</button>`;
@@ -2965,7 +3285,7 @@ return mountPersonalWrongs;
     const index=readerSequence.indexOf(id);
     $('previousQuestion').disabled=index<=0;
     $('nextQuestion').disabled=index<0||index>=readerSequence.length-1;
-    $('readerPosition').textContent=index<0?(q?'关联题干':'暂未收录'):`${index+1} / ${readerSequence.length} · ${state.view === 'analysis' ? '分析关联题' : scoped() ? '当前筛选' : '全部真题'}`;
+    $('readerPosition').textContent=index<0?(q?'关联题干':'暂未收录'):`${index+1} / ${readerSequence.length} · ${reviewing ? '错题复习' : state.view === 'analysis' ? '分析关联题' : scoped() ? '当前筛选' : '全部真题'}`;
     if(!wasOpen) {$('questionDialog').showModal();$('closeReader').focus({preventScroll:true});}
     $('readerScroll').scrollTop=0;
     if (state.view === 'wall') renderPapers();
@@ -3141,6 +3461,7 @@ return mountPersonalWrongs;
       escape: esc,
       tone,
       inAnalysis: () => state.view === 'analysis',
+      onReview: ids => openReader(ids[0], true, ids),
       onChange(openWall) {
         if (openWall) openWallIfAnalysing();
         listLimit = 30;

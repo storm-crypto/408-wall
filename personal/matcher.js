@@ -2,7 +2,7 @@
 'use strict';
 
 const WRONG_SCHEMA = 1;
-const WRONG_MAX_HEADER = 32 * 1024;
+const WRONG_STATES = Object.freeze({'不会': 'miss', '半会': 'partial', '会': 'pass'});
 const WRONG_REASONS = Object.freeze({
   identity: '缺少明确的年份或原卷题号',
   conflict: '来源中的题号与卡片题号不一致',
@@ -27,8 +27,75 @@ function wrongFields(text) {
   for (const match of header[1].matchAll(/^([a-z][a-z0-9_]*):[ \t]*([^\r\n]*)$/gm)) {
     fields[match[1]] = wrongScalar(match[2]);
   }
-  return /^qid-[0-9a-f]+$/i.test(fields.question_id || '') &&
-    /^408:(ds|co|os|cn)(?::|$)/.test(fields.chapter_id || '') ? fields : null;
+  if (!/^qid-[0-9a-f]+$/i.test(fields.question_id || '') ||
+      !/^408:(ds|co|os|cn)(?::|$)/.test(fields.chapter_id || '')) return null;
+  return {fields, body: text.slice(header[0].length)};
+}
+
+function wrongDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return '';
+  const day = new Date(value + 'T00:00:00Z');
+  return !Number.isNaN(day.valueOf()) && day.toISOString().slice(0, 10) === value ? value : '';
+}
+
+function wrongState(value) {
+  return typeof value === 'string' && Object.hasOwn(WRONG_STATES, value) ? value : '';
+}
+
+function wrongHistory(body) {
+  const heading = /^### 历史记录[ \t]*\r?$/m.exec(body);
+  if (!heading) return [];
+  const historyBlock = body.slice(heading.index + heading[0].length).split(/^#{1,3} /m, 1)[0];
+  const entries = [];
+  for (const line of historyBlock.split(/\r?\n/)) {
+    const row = /^-\s*(\d{4}-\d{2}-\d{2})\s*-\s*(不会|半会|会)\s*-\s*(.*)$/u.exec(line.trim());
+    if (row && wrongDate(row[1])) entries.push({day: row[1], status: row[2], comment: row[3]});
+  }
+  return entries;
+}
+
+function wrongCardRef(card) {
+  if (!card || typeof card.vault !== 'string' || typeof card.file !== 'string') return null;
+  if (!card.vault || /[\/\\\u0000-\u001f]/u.test(card.vault)) return null;
+  if (/[\\\u0000-\u001f]/u.test(card.file) ||
+      card.file.split('/').some(part => !part || part === '.' || part === '..')) return null;
+  return {vault: card.vault, file: card.file};
+}
+
+function wrongProfile(value) {
+  if (!value || typeof value !== 'object' || !Array.isArray(value.history)) return null;
+  const history = value.history.flatMap(entry => {
+    const day = wrongDate(entry?.day);
+    const status = wrongState(entry?.status);
+    return day && status ? [{day, status, comment: typeof entry.comment === 'string' ? entry.comment : ''}] : [];
+  });
+  const wrongCount = Number.isSafeInteger(value.wrongCount) && value.wrongCount >= 0 ? value.wrongCount : null;
+  return {
+    status: wrongState(value.status),
+    wrongCount,
+    lastReview: wrongDate(value.lastReview),
+    nextReview: wrongDate(value.nextReview),
+    history,
+    card: wrongCardRef(value.card),
+  };
+}
+
+function profileFromCard({fields, body}, card) {
+  return wrongProfile({
+    status: fields.status,
+    wrongCount: /^\d+$/u.test(fields.wrong_count || '') ? Number(fields.wrong_count) : null,
+    lastReview: fields.last_review_at,
+    nextReview: fields.next_review,
+    history: wrongHistory(body),
+    card,
+  });
+}
+
+function preferWrongProfile(candidate, current) {
+  if (!current) return true;
+  const latest = profile => profile.lastReview || profile.history.at(-1)?.day || '';
+  return latest(candidate) > latest(current) ||
+    (latest(candidate) === latest(current) && candidate.history.length > current.history.length);
 }
 
 function wrongOfficialSource(source) {
@@ -50,8 +117,7 @@ function createWrongBookMatcher(data) {
   const topics = new Map(data.topics.map(topic => [topic.id, topic]));
   const validIds = new Set(questions.keys());
 
-  function match({name, text}) {
-    const fields = wrongFields(text);
+  function match({name, text}, fields = wrongFields(text)?.fields) {
     if (!fields) return {kind: 'ignored'};
     const source = wrongOfficialSource(fields.source);
     if (!source) return {kind: 'exercise'};
@@ -83,15 +149,18 @@ function createWrongBookMatcher(data) {
   }
 
   function scan(notes, scannedAt = new Date().toISOString()) {
-    const matched = new Set();
+    const matched = new Map();
     const pending = [];
     const summary = {cards: 0, matchedCards: 0, exercises: 0, zero: 0, crossSubject: 0};
     for (const note of notes) {
-      const result = match(note);
+      const parsed = wrongFields(note.text);
+      if (!parsed) continue;
+      const result = match(note, parsed.fields);
       if (result.kind === 'ignored') continue;
       summary.cards++;
       if (result.kind === 'matched') {
-        matched.add(result.id);
+        const profile = profileFromCard(parsed, note.card);
+        if (preferWrongProfile(profile, matched.get(result.id))) matched.set(result.id, profile);
         summary.matchedCards++;
         if (result.crossSubject) summary.crossSubject++;
       } else if (result.kind === 'pending') {
@@ -102,9 +171,10 @@ function createWrongBookMatcher(data) {
         summary.zero++;
       }
     }
-    const ids = [...matched].sort((a, b) =>
+    const ids = [...matched.keys()].sort((a, b) =>
       questions.get(b).year - questions.get(a).year || questions.get(a).number - questions.get(b).number);
-    return {version: WRONG_SCHEMA, scannedAt, ids, summary, pending};
+    const profiles = Object.fromEntries(ids.map(id => [id, matched.get(id)]));
+    return {version: WRONG_SCHEMA, scannedAt, ids, summary, pending, profiles};
   }
 
   function validateSnapshot(value) {
@@ -119,12 +189,19 @@ function createWrongBookMatcher(data) {
         summary.cards !== summary.matchedCards + summary.exercises + summary.zero + value.pending.length) return null;
     if (value.pending.some(entry => !entry || !Object.hasOwn(WRONG_REASONS, entry.reason))) return null;
     const pending = value.pending.map(entry => ({reason: entry.reason, ...(entry.name ? {name: wrongName(entry.name)} : {})}));
-    return {version: WRONG_SCHEMA, scannedAt: new Date(value.scannedAt).toISOString(), ids, summary, pending};
+    const profiles = value.profiles && typeof value.profiles === 'object' ? {} : null;
+    if (profiles) {
+      for (const id of ids) {
+        const profile = wrongProfile(value.profiles[id]);
+        if (profile) profiles[id] = profile;
+      }
+    }
+    return {version: WRONG_SCHEMA, scannedAt: new Date(value.scannedAt).toISOString(), ids, summary, pending, profiles};
   }
 
   return {match, scan, validateSnapshot};
 }
 
 if (typeof module === 'object' && module.exports) {
-  module.exports = {WRONG_MAX_HEADER, WRONG_REASONS, createWrongBookMatcher};
+  module.exports = {WRONG_REASONS, createWrongBookMatcher};
 }

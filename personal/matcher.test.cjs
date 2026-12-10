@@ -60,3 +60,53 @@ test('maps comprehensive questions by original identity and deduplicates cards o
   assert.equal(matcher.validateSnapshot({...scan, pending: [{reason: '__proto__'}]}), null);
   assert.deepEqual(matcher.scan([comprehensive], time).ids, ['2024-44']);
 });
+
+test('keeps card status, real outcomes, schedule and the original card reference separate', () => {
+  const recorded = card({status: '半会', last_review_at: '2026-12-09', next_review: '2026-12-10', wrong_count: '2'});
+  recorded.card = {vault: '考试库', file: '错题本/408/测试卡'};
+  recorded.text += [
+    '',
+    '- 2026-12-07 - 会 - 正文示例，历史以小节里的行计数',
+    '### 历史记录',
+    '- 2026-12-08 - 不会 - 当时选了 A',
+    '- 2026-12-08 - 更新：只修订解析',
+    '- 2026-02-30 - 会 - 不存在的日期',
+    '- 2026-12-09 - 半会 - 提示后完成',
+    '- 2026-12-09 - 会 - 同天第二条真实记录',
+    '### 相关题目',
+    '- 2026-12-10 - 不会 - 来自另一个小节',
+  ].join('\r\n');
+  const parsed = matcher.scan([recorded], time);
+  const profile = parsed.profiles['2023-18'];
+  assert.equal(profile.status, '半会');
+  assert.equal(profile.wrongCount, 2);
+  assert.equal(profile.lastReview, '2026-12-09');
+  assert.equal(profile.nextReview, '2026-12-10');
+  assert.deepEqual(profile.history.map(item => [item.day, item.status]), [
+    ['2026-12-08', '不会'], ['2026-12-09', '半会'], ['2026-12-09', '会'],
+  ]);
+  assert.equal(profile.history[1].comment, '提示后完成');
+  assert.deepEqual(profile.card, recorded.card);
+  assert.deepEqual(matcher.validateSnapshot(parsed), parsed);
+});
+
+test('retains old bookmarks without fabricating review status or history', () => {
+  const scan = matcher.scan([card()], time);
+  const {profiles, ...old} = scan;
+  assert.deepEqual(matcher.validateSnapshot(old).ids, scan.ids);
+  assert.equal(matcher.validateSnapshot(old).profiles, null);
+  assert.deepEqual(profiles['2023-18'].history, []);
+  assert.equal(profiles['2023-18'].nextReview, '');
+  assert.equal(profiles['2023-18'].status, '');
+});
+
+test('uses the newer card for a duplicate rather than counting both histories', () => {
+  const initial = card({status: '不会', last_review_at: '2026-11-25'});
+  const recent = card({status: '会', last_review_at: '2026-12-01'});
+  recent.text += '\r\n### 历史记录\r\n- 2026-12-01 - 会 - 复习记录';
+  const scan = matcher.scan([recent, initial], time);
+  assert.equal(scan.summary.matchedCards, 2);
+  assert.deepEqual(scan.ids, ['2023-18']);
+  assert.equal(scan.profiles['2023-18'].status, '会');
+  assert.equal(scan.profiles['2023-18'].history.length, 1);
+});

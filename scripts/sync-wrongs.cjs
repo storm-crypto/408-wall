@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const {randomUUID} = require('node:crypto');
-const {WRONG_MAX_HEADER, createWrongBookMatcher} = require('../personal/matcher');
+const {createWrongBookMatcher} = require('../personal/matcher');
 
 const privateOpen = '<script id="questionWallPrivateWrongData" type="application/json">';
 const dataOpen = '<script id="questionData" type="application/json">';
@@ -18,21 +18,25 @@ function jsonBlock(html, tag) {
   return {content, end};
 }
 
-function* readNotes(directory) {
-  const buffer = Buffer.alloc(WRONG_MAX_HEADER);
+function obsidianRoot(directory) {
+  for (let candidate = directory; ; candidate = path.dirname(candidate)) {
+    if (fs.existsSync(path.join(candidate, '.obsidian'))) return candidate;
+    if (candidate === path.dirname(candidate)) return null;
+  }
+}
+
+function* readNotes(directory, vault) {
   for (const entry of fs.readdirSync(directory, {withFileTypes: true})) {
     if (entry.name.startsWith('.')) continue;
     const pathname = path.join(directory, entry.name);
     if (entry.isDirectory()) {
-      yield* readNotes(pathname);
+      yield* readNotes(pathname, vault);
     } else if (entry.isFile() && /\.md$/iu.test(entry.name)) {
-      const fd = fs.openSync(pathname, 'r');
-      try {
-        const length = fs.readSync(fd, buffer, 0, buffer.length, 0);
-        yield {name: entry.name, text: buffer.toString('utf8', 0, length)};
-      } finally {
-        fs.closeSync(fd);
-      }
+      const card = vault ? {
+        vault: path.basename(vault),
+        file: path.relative(vault, pathname).split(path.sep).join('/').replace(/\.md$/iu, ''),
+      } : null;
+      yield {name: entry.name, text: fs.readFileSync(pathname, 'utf8'), card};
     }
   }
 }
@@ -80,7 +84,8 @@ function sync(notebook, requested, refresh) {
     throw new Error('生成个人版需要使用空索引的发布模板。');
   }
   const matcher = createWrongBookMatcher(JSON.parse(html.slice(payload.content, payload.end)));
-  const snapshot = matcher.scan(readNotes(notebook));
+  const directory = fs.realpathSync(notebook);
+  const snapshot = matcher.scan(readNotes(directory, obsidianRoot(directory)));
   if (!snapshot.summary.cards) throw new Error('没有找到 408 错题卡，请指定错题本下的 408 文件夹。');
 
   const json = JSON.stringify(snapshot).replace(/</g, '\\u003c');

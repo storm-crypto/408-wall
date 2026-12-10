@@ -227,3 +227,86 @@
 @media print {
   .wr-panel { display: none !important; }
 }
+
+.wr-review {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .375rem .75rem;
+  margin-top: .625rem;
+}
+.wr-review-filters { display: flex; align-items: center; flex-wrap: wrap; gap: .375rem; }
+.wr-review-filter,
+.wr-start {
+  min-height: 2rem;
+  padding: .25rem .5625rem;
+  border-radius: .4375rem;
+  font-size: .8125rem;
+}
+.wr-review-filter {
+  border: 1px solid var(--line);
+  color: var(--text);
+  background: var(--bg);
+}
+.wr-review-filter[aria-pressed="true"] {
+  color: var(--wr-ink);
+  border-color: var(--wr-line);
+  background: var(--wr-tint);
+}
+.wr-review-filter:disabled,
+.wr-start:disabled { opacity: .58; cursor: default; }
+.wr-review-filter b { margin-inline-start: .125rem; font-variant-numeric: tabular-nums; }
+.wr-review-filters .wr-help { margin: 0 .125rem; }
+.wr-start {
+  color: #fff;
+  background: var(--wr-red);
+  font-weight: 650;
+}
+.wr-start:hover:not(:disabled) { background: var(--wr-ink); }
+
+[data-wr-state="miss"] { --wr-state: #b92f46; }
+[data-wr-state="partial"] { --wr-state: #94610e; }
+[data-wr-state="pass"] { --wr-state: #22765a; }
+.paper-question[data-wr-state] { position: relative; }
+.paper-question[data-wr-state]::after {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: .3125rem;
+  height: .3125rem;
+  border-radius: 50%;
+  background: var(--wr-state);
+  box-shadow: 0 0 0 1px #fff;
+  content: "";
+}
+.papers.filtered .paper-question:not(.hit)::after { display: none; }
+
+.reader-wrong-record { margin: .75rem 0; }
+.wr-record {
+  padding: .625rem .75rem;
+  border: 1px solid var(--line);
+  border-radius: .625rem;
+  background: var(--paper);
+}
+.wr-record summary { cursor: pointer; color: var(--ink); font-weight: 650; }
+.wr-record summary span { margin-left: .3125rem; color: var(--muted); font-size: .8125rem; font-weight: 500; }
+.wr-record dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .375rem .875rem;
+  margin: .625rem 0 .25rem;
+}
+.wr-record dt { color: var(--muted); font-size: .75rem; }
+.wr-record dd { margin: 0; color: var(--ink); font-weight: 650; }
+.wr-history { list-style: none; padding: 0; margin: .5rem 0; }
+.wr-history li { padding: .4375rem 0; border-top: 1px solid var(--line); }
+.wr-history time { font-variant-numeric: tabular-nums; font-size: .8125rem; color: var(--muted); }
+.wr-history p { margin: .1875rem 0 0; overflow-wrap: anywhere; }
+.wr-state {
+  margin-inline-start: .4375rem;
+  color: var(--wr-state);
+  font-size: .8125rem;
+  font-weight: 650;
+}
+.wr-card-link { color: var(--wr-ink); text-decoration: underline; text-underline-offset: .15em; }

@@ -1,5 +1,5 @@
 
-function mountPersonalWrongs({data, escape: esc, tone, onChange, onScope, inAnalysis}) {
+function mountPersonalWrongs({data, escape: esc, tone, onChange, onScope, onReview, inAnalysis}) {
   const $ = id => document.getElementById(id);
   const matcher = createWrongBookMatcher(data);
   const storageKey = '408-wall-personal-wrongs-v1';
@@ -9,6 +9,8 @@ function mountPersonalWrongs({data, escape: esc, tone, onChange, onScope, inAnal
   let markerIds = new Set();
   let active = false;
   let onlyWrong = false;
+  let reviewFilter = '';
+  let reviewQueue = [];
   let busy = false;
   let renderedSnapshot = null;
   let distribution;
@@ -20,7 +22,7 @@ function mountPersonalWrongs({data, escape: esc, tone, onChange, onScope, inAnal
   let stored;
   try { stored = decode(localStorage.getItem(storageKey)); } catch {}
   const embedded = decode($('questionWallPrivateWrongData').textContent);
-  snapshot = stored && (!embedded || Date.parse(stored.scannedAt) > Date.parse(embedded.scannedAt))
+  snapshot = stored && (!embedded || ((stored.profiles || !embedded.profiles) && stored.scannedAt > embedded.scannedAt))
     ? stored : embedded;
   if (snapshot) {
     active = true;
@@ -37,6 +39,116 @@ function mountPersonalWrongs({data, escape: esc, tone, onChange, onScope, inAnal
     return active && markerIds.has(id);
   }
 
+  function todayKey() {
+    const now = new Date();
+    const twoDigits = value => String(value).padStart(2, '0');
+    return now.getFullYear() + '-' + twoDigits(now.getMonth() + 1) + '-' + twoDigits(now.getDate());
+  }
+
+  const priority = {'不会': 0, '半会': 1, '会': 2};
+  const profile = id => isWrong(id) ? snapshot.profiles?.[id] : undefined;
+  const isDue = (entry, today) => !!entry?.nextReview && entry.nextReview <= today;
+
+  function reviewCode(id) {
+    return WRONG_STATES[profile(id)?.status] || '';
+  }
+
+  function dueLabel(next, today) {
+    if (!next) return '';
+    if (next === today) return '今天到期';
+    return next < today ? '已超期' : '下次复习 ' + next;
+  }
+
+  function description(id) {
+    if (!isWrong(id)) return '';
+    const entry = profile(id);
+    return ['曾做错', entry?.status, dueLabel(entry?.nextReview, todayKey())].filter(Boolean).join(' · ');
+  }
+
+  function reviewMatches(id) {
+    if (!reviewFilter) return true;
+    const entry = profile(id);
+    return reviewFilter === 'due' ? isDue(entry, todayKey()) : entry?.status === reviewFilter;
+  }
+
+  function renderReview(eligible, matched) {
+    const reviewDay = todayKey();
+    const current = matched.filter(q => markerIds.has(q.id)).map(q => q.id);
+    const available = eligible.filter(q => markerIds.has(q.id)).map(q => q.id);
+    const today = available.filter(id => profile(id)?.nextReview === reviewDay).length;
+    const due = available.filter(id => isDue(profile(id), reviewDay)).length;
+    const counts = new Map([['due', due]]);
+    for (const id of available) {
+      const status = profile(id)?.status;
+      if (status) counts.set(status, (counts.get(status) || 0) + 1);
+    }
+
+    const hasProfiles = !!snapshot.profiles;
+    for (const button of $('wrongReview').querySelectorAll('[data-wr-review]')) {
+      const status = button.dataset.wrReview;
+      const selected = status === reviewFilter;
+      const count = counts.get(status) || 0;
+      button.querySelector('b').textContent = count;
+      button.setAttribute('aria-pressed', String(selected));
+      button.hidden = !hasProfiles;
+      button.disabled = !count && !selected;
+    }
+    $('wrongDueSummary').textContent = due ? '今天 ' + today + ' · 超期 ' + (due - today) : '';
+    const dueToday = current.filter(id => profile(id)?.nextReview === reviewDay);
+    const startToday = !reviewFilter && dueToday.length > 0;
+    const items = startToday ? dueToday : current;
+    reviewQueue = items.sort((a, b) => compareReview(a, b, reviewDay));
+    $('wrongStart').disabled = reviewQueue.length === 0;
+    $('wrongStart').textContent = reviewQueue.length
+      ? (startToday ? '复习今日到期' : '开始复习') + ' · ' + reviewQueue.length + ' 题'
+      : '开始复习';
+  }
+
+  function compareReview(a, b, today) {
+    const left = profile(a);
+    const right = profile(b);
+    const phase = entry => {
+      if (entry?.nextReview === today) return 0;
+      return isDue(entry, today) ? 1 : 2;
+    };
+    return phase(left) - phase(right)
+      || (priority[left?.status] ?? 3) - (priority[right?.status] ?? 3)
+      || (left?.nextReview || '9999').localeCompare(right?.nextReview || '9999');
+  }
+
+  function renderReader(id) {
+    const container = $('readerWrongRecord');
+    const entry = profile(id);
+    container.hidden = !entry;
+    if (!entry) {
+      container.replaceChildren();
+      return;
+    }
+    const {status, nextReview, lastReview, wrongCount, history, card} = entry;
+    const today = todayKey();
+    const schedule = nextReview && (nextReview <= today ? nextReview + ' · ' + dueLabel(nextReview, today) : nextReview);
+    const info = [
+      status && ['卡片状态', status],
+      wrongCount !== null && ['记录做错', wrongCount + ' 次'],
+      lastReview && ['最近记录', lastReview],
+      nextReview && ['下次复习', schedule],
+    ].filter(Boolean);
+    let green = 0;
+    for (let i = history.length - 1; i >= 0 && history[i].status === '会'; i--) green++;
+    const content = history.slice().reverse().map(item =>
+      '<li><time datetime="' + esc(item.day) + '">' + esc(item.day) + '</time>' +
+      '<span class="wr-state" data-wr-state="' + WRONG_STATES[item.status] + '">' + esc(item.status) + '</span>' +
+      (item.comment ? '<p>' + esc(item.comment) + '</p>' : '') + '</li>').join('');
+    const uri = card ? 'obsidian://open?vault=' + encodeURIComponent(card.vault) + '&file=' + encodeURIComponent(card.file) : '';
+    container.innerHTML = '<details class="wr-record"><summary>我的作答记录 ' +
+      (history.length ? '<span>' + history.length + ' 条</span>' : '') + '</summary>' +
+      '<dl>' + info.map(([label, value]) => '<div><dt>' + esc(label) + '</dt><dd>' + esc(value) + '</dd></div>').join('') + '</dl>' +
+      (history.length
+        ? '<p class="wr-help">连绿 ' + Math.min(green, 3) + ' / 3 · ' + (green >= 3 ? '本题已过关' : '待巩固') + '</p><ol class="wr-history">' + content + '</ol>'
+        : '<p class="wr-help">这张卡暂无作答历史。</p>') +
+      (uri ? '<a class="wr-card-link" href="' + esc(uri) + '">在 Obsidian 打开原卡 ↗</a>' : '') +
+      '</details>';
+  }
   function only() {
     return active && onlyWrong;
   }
@@ -79,7 +191,7 @@ function mountPersonalWrongs({data, escape: esc, tone, onChange, onScope, inAnal
     return {counts, yearList, chapterList};
   }
 
-  function render(matched) {
+  function render(matched, eligible) {
     const visible = active && !inAnalysis();
     $('wrongBookPanel').hidden = !visible;
     $('wrongModeToggle').setAttribute('aria-pressed', String(visible));
@@ -88,9 +200,12 @@ function mountPersonalWrongs({data, escape: esc, tone, onChange, onScope, inAnal
     $('wrongOnly').checked = only();
     $('wrongBookSubjects').hidden = !markerIds.size;
     $('wrongBreakdown').hidden = !snapshot;
+    $('wrongReview').hidden = !markerIds.size;
+    $('wrongLegacyHint').hidden = !snapshot || !markerIds.size || !!snapshot.profiles;
     $('wrongImport').textContent = snapshot ? '重新扫描错题本' : '选择错题本';
     if (!snapshot) return;
 
+    renderReview(eligible, matched);
     if (renderedSnapshot !== snapshot) distribution = distribute();
     const {counts, yearList, chapterList} = distribution;
     const visibleWrong = matched.filter(q => markerIds.has(q.id)).length;
@@ -143,7 +258,7 @@ function mountPersonalWrongs({data, escape: esc, tone, onChange, onScope, inAnal
     const notes = [];
     for (let offset = 0; offset < selected.length; offset += 20) {
       const batch = await Promise.all(selected.slice(offset, offset + 20).map(async file =>
-        ({name: file.name, text: await file.slice(0, WRONG_MAX_HEADER).text()})));
+        ({name: file.name, text: await file.text()})));
       notes.push(...batch);
     }
     return matcher.scan(notes);
@@ -151,12 +266,13 @@ function mountPersonalWrongs({data, escape: esc, tone, onChange, onScope, inAnal
 
   $('wrongModeToggle').addEventListener('click', () => {
     active = inAnalysis() || !active;
-    if (!active) onlyWrong = false;
+    if (!active) resetFilters();
     onChange(active);
   });
 
   $('wrongOnly').addEventListener('change', event => {
     onlyWrong = !!markerIds.size && event.target.checked;
+    if (!onlyWrong) reviewFilter = '';
     onChange(false);
   });
 
@@ -171,7 +287,7 @@ function mountPersonalWrongs({data, escape: esc, tone, onChange, onScope, inAnal
     if (!files.length || busy) return;
     busy = true;
     $('wrongImport').disabled = true;
-    message('正在读取所选目录的 Markdown 元数据…');
+    message('正在读取错题本的作答记录…');
     try {
       const incoming = await readSelection(files);
       if (!incoming.summary.cards) {
@@ -181,6 +297,7 @@ function mountPersonalWrongs({data, escape: esc, tone, onChange, onScope, inAnal
       snapshot = incoming;
       markerIds = new Set(snapshot.ids);
       onlyWrong = onlyWrong && !!markerIds.size;
+      if (!onlyWrong) reviewFilter = '';
       active = true;
       let saved = true;
       try {
@@ -199,6 +316,13 @@ function mountPersonalWrongs({data, escape: esc, tone, onChange, onScope, inAnal
   });
 
   $('wrongBookPanel').addEventListener('click', event => {
+    const review = event.target.closest('[data-wr-review]');
+    if (review) {
+      reviewFilter = reviewFilter === review.dataset.wrReview ? '' : review.dataset.wrReview;
+      onlyWrong = true;
+      onChange(false);
+      return;
+    }
     const button = event.target.closest('button[data-wr-subject], button[data-wr-chapter], button[data-wr-year]');
     if (!button) return;
     if (button.dataset.wrSubject) focusScope({subject: button.dataset.wrSubject});
@@ -206,11 +330,24 @@ function mountPersonalWrongs({data, escape: esc, tone, onChange, onScope, inAnal
     else focusScope({year: Number(button.dataset.wrYear)});
   });
 
+  $('wrongStart').addEventListener('click', () => {
+    if (reviewQueue.length) onReview(reviewQueue.slice());
+  });
+
+  function resetFilters() {
+    onlyWrong = false;
+    reviewFilter = '';
+  }
+
   return {
     hasMarks: () => active && markerIds.size > 0,
     only,
     isWrong,
     render,
-    resetFilters: () => { onlyWrong = false; },
+    description,
+    reviewCode,
+    reviewMatches,
+    renderReader,
+    resetFilters,
   };
 }
